@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>아파트 매수 자금 및 LTV·DSR 시뮬레이터</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Pretendard Font -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 9999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #4f46e5;
+            -webkit-appearance: none;
+            margin-top: -6.5px;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+            transition: transform 0.12s ease, background-color 0.2s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        input[type=range].slider-negative::-webkit-slider-thumb {
+            background: #e11d48;
+            box-shadow: 0 2px 6px rgba(225, 29, 72, 0.35);
+        }
+        input[type=range].slider-positive::-webkit-slider-thumb {
+            background: #059669;
+            box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
+        }
+        /* Toggle Switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #4f46e5;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #4f46e5;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        /* 모바일 보정 */
+        input[type=range] { height: 32px; touch-action: pan-y; }
+        @media (max-width: 639px) {
+            header h1 { font-size: 0.9rem; word-break: keep-all; }
+            header p { display: none; }
+            main section > div.p-6 { padding: 1rem; }
+            input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -9.5px; }
+            .custom-scrollbar th:first-child, .custom-scrollbar td:first-child {
+                position: sticky; left: 0; z-index: 1; background: #fff;
+            }
+        }
+        body { padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+    </style>
+</head>
+<body class="antialiased pb-16">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-500 flex items-center justify-center text-white shadow-sm">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">아파트 매수 자금 및 LTV·DSR 시뮬레이터</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500">2년(24개월) 뒤 매수 계획 · 실시간 세후 자기자본 · 2026년 규제/DSR 기준</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center space-x-2 text-xs font-semibold bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-full border border-indigo-100">
+                <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                <span>30년 원리금균등 · DSR 40%</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+        <!-- 1. Top 4 KPI Summary Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- KPI 1 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500">2년 뒤 총 자기자본 (세후)</span>
+                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                </div>
+                <div id="kpiTotalEquity" class="text-2xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">0원</div>
+                <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+                    <span>주식 평가손익</span>
+                    <span id="kpiStockProfitBadge" class="font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums">0원</span>
+                </div>
+            </div>
+
+            <!-- KPI 2 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500">예상 최대 대출 가능액</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                </div>
+                <div id="kpiMaxLoan" class="text-2xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">0원</div>
+                <div class="mt-2 flex items-center justify-between text-xs gap-1">
+                    <span id="kpiLoanBindingBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 whitespace-nowrap">계산 중</span>
+                    <span id="kpiMonthlyPayment" class="text-[11px] text-slate-500 tabular-nums">월 약 0만 원</span>
+                </div>
+            </div>
+
+            <!-- KPI 3 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-500">총 소요 자금 (매매가+부대비용)</span>
+                    <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                </div>
+                <div id="kpiTotalRequired" class="text-2xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">0원</div>
+                <div class="mt-2 text-xs text-slate-500 tabular-nums" id="kpiAncillarySub">
+                    부대비용 약 0만 원 포함
+                </div>
+            </div>
+
+            <!-- KPI 4 -->
+            <div id="kpiGapCard" class="bg-white rounded-2xl p-5 border-2 border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-600">자금 여유 / 부족액</span>
+                    <span id="kpiGapDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                </div>
+                <div id="kpiGapAmount" class="text-2xl sm:text-2xl font-extrabold tabular-nums">0원</div>
+                <div id="kpiGapSubtext" class="mt-2 text-xs font-semibold text-slate-500">
+                    계산 중
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Interactive Controls Panel (2-column grid) -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- Card A: 초기 자본 & 월 적금액 설정 -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">초기 자본 &amp; 월 적금액 설정</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">보유 자산, 매월 적금(단리), 예상 성과급을 조절하세요.</p>
+                    </div>
+                    <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100">실시간 연동</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                    <!-- 본인 초기 자본 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="myInitialSlider" class="text-xs font-semibold text-slate-700">본인 초기 자본</label>
+                            <span id="myInitialDisplay" class="text-sm font-bold text-indigo-600 tabular-nums">3,000만 원</span>
+                        </div>
+                        <input type="range" id="myInitialSlider" min="0" max="30000" step="100" value="3000">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>1.5억</span><span>3억</span></div>
+                    </div>
+
+                    <!-- 여자친구 초기 자본 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="gfInitialSlider" class="text-xs font-semibold text-slate-700">여자친구 초기 자본</label>
+                            <span id="gfInitialDisplay" class="text-sm font-bold text-indigo-600 tabular-nums">2,000만 원</span>
+                        </div>
+                        <input type="range" id="gfInitialSlider" min="0" max="30000" step="100" value="2000">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>1.5억</span><span>3억</span></div>
+                    </div>
+
+                    <!-- 본인 월 적금액 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="myMonthlySlider" class="text-xs font-semibold text-slate-700">본인 월 적금액</label>
+                            <span id="myMonthlyDisplay" class="text-sm font-bold text-slate-900 tabular-nums">200만 원</span>
+                        </div>
+                        <input type="range" id="myMonthlySlider" min="0" max="500" step="10" value="200">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>250만</span><span>500만</span></div>
+                    </div>
+
+                    <!-- 여자친구 월 적금액 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="gfMonthlySlider" class="text-xs font-semibold text-slate-700">여자친구 월 적금액</label>
+                            <span id="gfMonthlyDisplay" class="text-sm font-bold text-slate-900 tabular-nums">200만 원</span>
+                        </div>
+                        <input type="range" id="gfMonthlySlider" min="0" max="500" step="10" value="200">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>250만</span><span>500만</span></div>
+                    </div>
+
+                    <!-- 2년 내 예상 성과급 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="bonusSlider" class="text-xs font-semibold text-slate-700">2년 내 예상 성과급</label>
+                            <span id="bonusDisplay" class="text-sm font-bold text-slate-900 tabular-nums">5,000만 원</span>
+                        </div>
+                        <input type="range" id="bonusSlider" min="0" max="15000" step="100" value="5000">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>7,500만</span><span>1.5억</span></div>
+                    </div>
+
+                    <!-- 적금 연 이자율 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="savingRateSlider" class="text-xs font-semibold text-slate-700">적금 연 이자율 (%)</label>
+                            <span id="savingRateDisplay" class="text-sm font-bold text-emerald-600 tabular-nums">5.0%</span>
+                        </div>
+                        <input type="range" id="savingRateSlider" min="1.0" max="8.0" step="0.1" value="5.0">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>1.0%</span><span>4.5%</span><span>8.0%</span></div>
+                    </div>
+                </div>
+
+                <!-- Toggle Switch: 적금 이자소득세(15.4%) 반영 -->
+                <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-sm font-semibold text-slate-800">적금 이자소득세(15.4%) 반영</span>
+                        <p class="text-[11px] text-slate-500" id="taxToggleNote">세전 이자에서 15.4%를 차감한 실수령액으로 계산</p>
+                    </div>
+                    <div class="relative inline-block w-11 mr-1 align-middle select-none transition duration-200 ease-in">
+                        <input type="checkbox" name="taxToggle" id="taxToggle" checked class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 border-slate-300 appearance-none cursor-pointer transition-all duration-200"/>
+                        <label for="taxToggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200"></label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card B: 주식 투자 & 주택/대출 조건 -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">주식 투자 &amp; 주택/대출 조건</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">주식 월복리 수익률과 규제지역/DSR 조건을 설정하세요.</p>
+                    </div>
+                    <span id="stockRateBadge" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums">주식 0%</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                    <!-- 월 주식 투자액 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="monthlyStockSlider" class="text-xs font-semibold text-slate-700">월 주식 투자액</label>
+                            <span id="monthlyStockDisplay" class="text-sm font-bold text-slate-900 tabular-nums">100만 원</span>
+                        </div>
+                        <input type="range" id="monthlyStockSlider" min="0" max="300" step="10" value="100">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>0</span><span>150만</span><span>300만</span></div>
+                    </div>
+
+                    <!-- 주식 연 수익률 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="stockRateSlider" class="text-xs font-semibold text-slate-700">주식 연 수익률 (%)</label>
+                            <span id="stockRateDisplay" class="text-sm font-extrabold text-slate-900 tabular-nums">0%</span>
+                        </div>
+                        <input type="range" id="stockRateSlider" min="-50" max="50" step="1" value="0">
+                        <div class="flex justify-between text-[10px] font-semibold mt-1">
+                            <span class="text-rose-500">-50%</span>
+                            <span class="text-slate-400">0%</span>
+                            <span class="text-emerald-600">+50%</span>
+                        </div>
+                    </div>
+
+                    <!-- 목표 아파트 가격 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="targetPriceSlider" class="text-xs font-semibold text-slate-700">목표 아파트 가격</label>
+                            <span id="targetPriceDisplay" class="text-sm font-bold text-indigo-600 tabular-nums">9억 원</span>
+                        </div>
+                        <input type="range" id="targetPriceSlider" min="40000" max="250000" step="1000" value="90000">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>4억</span><span>15억</span><span>25억</span></div>
+                    </div>
+
+                    <!-- 합산 연소득 (세전) -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1.5">
+                            <label for="incomeSlider" class="text-xs font-semibold text-slate-700">두 분 합산 연소득 (세전)</label>
+                            <span id="incomeDisplay" class="text-sm font-bold text-slate-900 tabular-nums">1억 2,000만 원</span>
+                        </div>
+                        <input type="range" id="incomeSlider" min="5000" max="25000" step="500" value="12000">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>5,000만</span><span>1.5억</span><span>2.5억</span></div>
+                    </div>
+                </div>
+
+                <!-- 예상 주담대 금리 -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="mortgageRateSlider" class="text-xs font-semibold text-slate-700">예상 주담대 금리 (%)</label>
+                        <div class="flex items-center space-x-2">
+                            <span id="stressRateInfo" class="text-[11px] text-slate-500 tabular-nums">심사금리 7.2%</span>
+                            <span id="mortgageRateDisplay" class="text-sm font-bold text-slate-900 tabular-nums">4.2%</span>
+                        </div>
+                    </div>
+                    <input type="range" id="mortgageRateSlider" min="3.0" max="7.0" step="0.1" value="4.2">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>3.0%</span><span>5.0%</span><span>7.0%</span></div>
+                </div>
+
+                <!-- 규제 조건 Segmented Buttons -->
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-semibold text-slate-700 mb-2">규제 조건 선택</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <button type="button" id="btnRegNon" onclick="setRegMode('nonReg')" class="p-2.5 rounded-xl border-2 text-left transition">
+                            <div class="text-xs font-bold leading-snug">비규제지역</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">LTV 70% · 스트레스 +1.5%p</div>
+                        </button>
+                        <button type="button" id="btnRegFirst" onclick="setRegMode('regFirst')" class="p-2.5 rounded-xl border-2 text-left transition">
+                            <div class="text-xs font-bold leading-snug">규제지역 · 생애최초</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">LTV 70% + 상한 · +3.0%p</div>
+                        </button>
+                        <button type="button" id="btnRegNormal" onclick="setRegMode('regNormal')" class="p-2.5 rounded-xl border-2 text-left transition">
+                            <div class="text-xs font-bold leading-snug">규제지역 · 일반 무주택</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">LTV 40% + 상한 · +3.0%p</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. Loan Limit Comparison Strip (LTV vs 가격별 상한 vs 스트레스 DSR) -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div id="stripLtv" class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm flex items-center justify-between transition">
+                <div>
+                    <div class="text-xs font-semibold text-slate-500" id="lblStripLtv">LTV 한도 (70%)</div>
+                    <div class="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5" id="valStripLtv">0원</div>
+                </div>
+                <span id="badgeStripLtv" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-600 text-white">최종 적용</span>
+            </div>
+
+            <div id="stripCap" class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm flex items-center justify-between transition">
+                <div>
+                    <div class="text-xs font-semibold text-slate-500">가격별 상한</div>
+                    <div class="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5" id="valStripCap">0원</div>
+                </div>
+                <span id="badgeStripCap" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-600 text-white">최종 적용</span>
+            </div>
+
+            <div id="stripDsr" class="bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm flex items-center justify-between transition">
+                <div>
+                    <div class="text-xs font-semibold text-slate-500" id="lblStripDsr">스트레스 DSR 한도</div>
+                    <div class="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5" id="valStripDsr">0원</div>
+                </div>
+                <span id="badgeStripDsr" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-600 text-white">최종 적용</span>
+            </div>
+        </section>
+
+        <!-- 4. Itemized Equity Ledger Table -->
+        <section class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">2년 뒤 자기자본 상세 계산 내역 (실시간 연동)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">슬라이더 조절에 따라 원금, 세전 이자/수익, 세금(15.4%), 최종 금액이 즉시 재계산됩니다.</p>
+                </div>
+                <span id="equityBadge" class="text-xs font-extrabold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-full border border-indigo-100 tabular-nums">총 0원</span>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-xs sm:text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                        <tr>
+                            <th class="py-3 px-4 font-semibold whitespace-nowrap">항목</th>
+                            <th class="py-3 px-4 font-semibold text-right whitespace-nowrap">원금 (납입액)</th>
+                            <th class="py-3 px-4 font-semibold text-right whitespace-nowrap">세전 이자 / 수익</th>
+                            <th class="py-3 px-4 font-semibold text-right whitespace-nowrap">세금 (15.4%)</th>
+                            <th class="py-3 px-4 font-semibold text-right whitespace-nowrap">세후 최종 금액</th>
+                            <th class="py-3 px-4 font-semibold whitespace-nowrap">계산 방식</th>
+                        </tr>
+                    </thead>
+                    <tbody id="equityTableBody" class="divide-y divide-slate-100">
+                        <!-- JS Generated -->
+                    </tbody>
+                    <tfoot id="equityTableFoot" class="bg-indigo-50/70 border-t-2 border-indigo-200">
+                        <!-- JS Generated -->
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+        <!-- 5. Chart.js Comparison & 6. Sensitivity Table -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Stacked Bar Chart -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">소요 자금 vs 확보 가능 자금</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">매매가+부대비용 대비 자기자본+최대 대출액</p>
+                    </div>
+                    <span id="chartStatusBadge" class="text-xs font-bold px-2.5 py-1 rounded-full tabular-nums">계산 중</span>
+                </div>
+                <div class="relative flex-1 min-h-[260px] w-full">
+                    <canvas id="comparisonChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Interactive Sensitivity Table -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">주식 연 수익률 민감도 분석</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">각 행을 클릭하면 해당 수익률로 슬라이더가 즉시 이동합니다.</p>
+                    </div>
+                    <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">클릭하여 시뮬레이션</span>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-xs sm:text-sm text-center">
+                        <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-3 font-semibold text-left whitespace-nowrap">주식 연 수익률</th>
+                                <th class="py-3 px-3 font-semibold whitespace-nowrap">주식 최종 금액</th>
+                                <th class="py-3 px-3 font-semibold whitespace-nowrap">수익 / 손실</th>
+                                <th class="py-3 px-3 font-semibold whitespace-nowrap">2년 뒤 총 자기자본</th>
+                                <th class="py-3 px-3 font-semibold text-right whitespace-nowrap">최종 자금 여유/부족</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sensitivityTableBody" class="divide-y divide-slate-100">
+                            <!-- JS Generated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 pt-6 border-t border-slate-200 text-center text-xs text-slate-400">
+        본 시뮬레이터는 입력된 가정(LTV·가격별 상한·스트레스 DSR 30년 원리금균등·취득세율 근사치)을 바탕으로 계산된 참고용 자료입니다.
+    </footer>
+
+    <script>
+        // --- State ---
+        const state = {
+            myInitial: 3000,         // 만원
+            gfInitial: 2000,         // 만원
+            myMonthly: 200,          // 만원
+            gfMonthly: 200,          // 만원
+            bonus: 5000,             // 만원
+            savingRate: 5.0,         // %
+            applyTax: true,          // 적금 이자소득세 15.4%
+            monthlyStock: 100,       // 만원
+            stockRate: 0,            // % (-50 ~ +50)
+            targetPrice: 90000,      // 만원 (9억)
+            combinedIncome: 12000,   // 만원 (1.2억)
+            mortgageRate: 4.2,       // %
+            regMode: 'regFirst'      // 'nonReg' | 'regFirst' | 'regNormal'
+        };
+
+        let chartInstance = null;
+
+        // --- Formatting Helpers ---
+        function formatKRW(manWon) {
+            const absVal = Math.abs(Math.round(manWon));
+            const sign = manWon < 0 ? '-' : '';
+            const eok = Math.floor(absVal / 10000);
+            const rem = absVal % 10000;
+            if (eok > 0 && rem > 0) return `${sign}${eok}억 ${rem.toLocaleString()}만 원`;
+            if (eok > 0) return `${sign}${eok}억 원`;
+            return `${sign}${rem.toLocaleString()}만 원`;
+        }
+
+        function formatMan(manWon, showPlus = false) {
+            const rounded = Math.round(manWon * 10) / 10;
+            const sign = rounded > 0 && showPlus ? '+' : '';
+            return `${sign}${rounded.toLocaleString()}만 원`;
+        }
+
+        // --- Exact Financial Calculations ---
+        function calcSaving(monthly, annualRatePct, applyTax) {
+            const principal = monthly * 24;
+            const preTaxInterest = monthly * (24 * 25 / 2) * (annualRatePct / 100 / 12);
+            const tax = applyTax ? preTaxInterest * 0.154 : 0;
+            return {
+                principal,
+                preTaxInterest,
+                tax,
+                finalAmount: principal + preTaxInterest - tax
+            };
+        }
+
+        function calcStock(monthlyStock, annualRatePct) {
+            const principal = monthlyStock * 24;
+            let finalAmount = principal;
+            if (annualRatePct !== 0 && monthlyStock > 0) {
+                const r = annualRatePct / 100 / 12;
+                finalAmount = monthlyStock * ((Math.pow(1 + r, 24) - 1) / r);
+            }
+            return {
+                principal,
+                profit: finalAmount - principal,
+                finalAmount
+            };
+        }
+
+        function calcAncillary(priceMan) {
+            // Acquisition tax (include local education tax)
+            let taxRate = 0.011;
+            if (priceMan > 90000) {
+                taxRate = 0.033;
+            } else if (priceMan > 60000) {
+                taxRate = 0.011 + ((priceMan - 60000) / 30000) * (0.033 - 0.011);
+            }
+            const acqTax = priceMan * taxRate;
+
+            // Brokerage fee approximation
+            let brokerRate = 0.004;
+            if (priceMan > 150000) brokerRate = 0.007;
+            else if (priceMan > 120000) brokerRate = 0.006;
+            else if (priceMan > 90000) brokerRate = 0.005;
+            const brokerageFee = priceMan * brokerRate;
+
+            const legalMiscFee = 300; // fixed 300만원
+            return {
+                acqTax,
+                brokerageFee,
+                legalMiscFee,
+                total: acqTax + brokerageFee + legalMiscFee
+            };
+        }
+
+        function getLoanLimits() {
+            const isRegulated = state.regMode !== 'nonReg';
+            const ltvPct = state.regMode === 'regNormal' ? 40 : 70;
+            const ltvLimit = state.targetPrice * (ltvPct / 100);
+
+            let priceCap = Infinity;
+            if (isRegulated) {
+                if (state.targetPrice <= 150000) priceCap = 60000;
+                else if (state.targetPrice <= 250000) priceCap = 40000;
+                else priceCap = 20000;
+            }
+
+            const stressAddon = isRegulated ? 3.0 : 1.5;
+            const stressRate = state.mortgageRate + stressAddon;
+            const r = (stressRate / 100) / 12;
+            const n = 360; // 30 years
+            const maxMonthlyDebt = (state.combinedIncome * 0.4) / 12;
+            const dsrLimit = maxMonthlyDebt * (1 - Math.pow(1 + r, -n)) / r;
+
+            const actualMaxLoan = Math.min(ltvLimit, priceCap, dsrLimit);
+
+            let bindingKey = 'dsr';
+            if (actualMaxLoan === priceCap && priceCap <= ltvLimit && priceCap <= dsrLimit) {
+                bindingKey = 'cap';
+            } else if (actualMaxLoan === ltvLimit && ltvLimit <= priceCap && ltvLimit <= dsrLimit) {
+                bindingKey = 'ltv';
+            }
+
+            return {
+                ltvPct,
+                ltvLimit,
+                priceCap,
+                stressAddon,
+                stressRate,
+                dsrLimit,
+                actualMaxLoan,
+                bindingKey
+            };
+        }
+
+        function calcMonthlyPayment(principal, annualRatePct) {
+            if (principal <= 0) return 0;
+            const r = (annualRatePct / 100) / 12;
+            const n = 360;
+            return principal * (r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+        }
+
+        // --- Chart Rendering ---
+        function renderChart(housePrice, ancillaryTotal, totalEquity, maxLoan) {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['총 소요 자금', '확보 가능 자금'],
+                    datasets: [
+                        {
+                            label: '매매가 / 자기자본',
+                            data: [Math.round(housePrice), Math.round(totalEquity)],
+                            backgroundColor: ['#334155', '#4f46e5'],
+                            borderRadius: 6,
+                            barPercentage: 0.55
+                        },
+                        {
+                            label: '부대비용 / 최대 대출액',
+                            data: [Math.round(ancillaryTotal), Math.round(maxLoan)],
+                            backgroundColor: ['#94a3b8', '#10b981'],
+                            borderRadius: 6,
+                            barPercentage: 0.55
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: { family: 'Pretendard, sans-serif', size: 12 },
+                                boxWidth: 12,
+                                padding: 14
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.datasetIndex === 0
+                                        ? (context.dataIndex === 0 ? '목표 매매가' : '2년 뒤 자기자본')
+                                        : (context.dataIndex === 0 ? '예상 부대비용' : '최대 대출 가능액');
+                                    return `${label}: ${formatKRW(context.raw)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { font: { family: 'Pretendard, sans-serif', weight: 'bold', size: 12 } }
+                        },
+                        y: {
+                            stacked: true,
+                            ticks: {
+                                font: { family: 'Pretendard, sans-serif', size: 11 },
+                                callback: (v) => `${(v / 10000).toFixed(1)}억`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- UI Update ---
+        function updateUI() {
+            const mySav = calcSaving(state.myMonthly, state.savingRate, state.applyTax);
+            const gfSav = calcSaving(state.gfMonthly, state.savingRate, state.applyTax);
+            const stk = calcStock(state.monthlyStock, state.stockRate);
+
+            const totalPrincipal = state.myInitial + state.gfInitial + mySav.principal + gfSav.principal + state.bonus + stk.principal;
+            const totalPreTaxGain = mySav.preTaxInterest + gfSav.preTaxInterest + stk.profit;
+            const totalTax = mySav.tax + gfSav.tax;
+            const totalEquity = state.myInitial + state.gfInitial + mySav.finalAmount + gfSav.finalAmount + state.bonus + stk.finalAmount;
+
+            const anc = calcAncillary(state.targetPrice);
+            const totalRequired = state.targetPrice + anc.total;
+
+            const loan = getLoanLimits();
+            const totalAvailable = totalEquity + loan.actualMaxLoan;
+            const gap = totalAvailable - totalRequired;
+            const monthlyPayment = calcMonthlyPayment(loan.actualMaxLoan, state.mortgageRate);
+
+            // Displays in Controls
+            document.getElementById('myInitialDisplay').textContent = formatKRW(state.myInitial);
+            document.getElementById('gfInitialDisplay').textContent = formatKRW(state.gfInitial);
+            document.getElementById('myMonthlyDisplay').textContent = `${state.myMonthly.toLocaleString()}만 원`;
+            document.getElementById('gfMonthlyDisplay').textContent = `${state.gfMonthly.toLocaleString()}만 원`;
+            document.getElementById('bonusDisplay').textContent = formatKRW(state.bonus);
+            document.getElementById('savingRateDisplay').textContent = `${state.savingRate.toFixed(1)}%`;
+            document.getElementById('taxToggleNote').textContent = state.applyTax
+                ? `세전 이자에서 15.4% 차감 (총 세금 약 ${formatMan(totalTax)})`
+                : '세전 이자 100% 반영 중 (비과세 가정)';
+
+            document.getElementById('monthlyStockDisplay').textContent = `${state.monthlyStock.toLocaleString()}만 원`;
+            document.getElementById('targetPriceDisplay').textContent = formatKRW(state.targetPrice);
+            document.getElementById('incomeDisplay').textContent = formatKRW(state.combinedIncome);
+            document.getElementById('mortgageRateDisplay').textContent = `${state.mortgageRate.toFixed(1)}%`;
+            document.getElementById('stressRateInfo').textContent = `심사금리 ${loan.stressRate.toFixed(1)}% (+${loan.stressAddon.toFixed(1)}%p)`;
+
+            // Stock Rate Badge & Slider color
+            const stockSlider = document.getElementById('stockRateSlider');
+            const stockRateDisplay = document.getElementById('stockRateDisplay');
+            const stockRateBadge = document.getElementById('stockRateBadge');
+            const rateStr = `${state.stockRate > 0 ? '+' : ''}${state.stockRate}%`;
+            stockRateDisplay.textContent = rateStr;
+            stockRateBadge.textContent = `주식 ${rateStr}`;
+            stockSlider.classList.remove('slider-negative', 'slider-positive');
+            if (state.stockRate < 0) {
+                stockSlider.classList.add('slider-negative');
+                stockRateDisplay.className = 'text-sm font-extrabold text-rose-600 tabular-nums';
+                stockRateBadge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-100 tabular-nums';
+            } else if (state.stockRate > 0) {
+                stockSlider.classList.add('slider-positive');
+                stockRateDisplay.className = 'text-sm font-extrabold text-emerald-600 tabular-nums';
+                stockRateBadge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 tabular-nums';
+            } else {
+                stockRateDisplay.className = 'text-sm font-extrabold text-slate-900 tabular-nums';
+                stockRateBadge.className = 'text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 tabular-nums';
+            }
+
+            // Segmented Buttons Active State
+            const modeMap = { nonReg: 'btnRegNon', regFirst: 'btnRegFirst', regNormal: 'btnRegNormal' };
+            Object.entries(modeMap).forEach(([mode, id]) => {
+                const btn = document.getElementById(id);
+                if (state.regMode === mode) {
+                    btn.className = 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-indigo-900 text-left transition shadow-sm';
+                } else {
+                    btn.className = 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 text-left transition';
+                }
+            });
+
+            // KPI Cards
+            document.getElementById('kpiTotalEquity').textContent = formatKRW(totalEquity);
+            const profitBadge = document.getElementById('kpiStockProfitBadge');
+            profitBadge.textContent = `${stk.profit > 0 ? '+' : ''}${formatKRW(stk.profit)}`;
+            profitBadge.className = stk.profit > 0
+                ? 'font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 tabular-nums'
+                : stk.profit < 0
+                    ? 'font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 tabular-nums'
+                    : 'font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 tabular-nums';
+
+            document.getElementById('kpiMaxLoan').textContent = formatKRW(loan.actualMaxLoan);
+            const bindText = loan.bindingKey === 'cap' ? '가격별 상한 제한' : loan.bindingKey === 'ltv' ? `LTV ${loan.ltvPct}% 제한` : '스트레스 DSR 제한';
+            document.getElementById('kpiLoanBindingBadge').textContent = bindText;
+            document.getElementById('kpiMonthlyPayment').textContent = `월 약 ${Math.round(monthlyPayment).toLocaleString()}만 원`;
+
+            document.getElementById('kpiTotalRequired').textContent = formatKRW(totalRequired);
+            document.getElementById('kpiAncillarySub').textContent = `부대비용 약 ${formatKRW(anc.total)} 포함`;
+
+            const gapCard = document.getElementById('kpiGapCard');
+            const gapDot = document.getElementById('kpiGapDot');
+            const gapAmount = document.getElementById('kpiGapAmount');
+            const gapSubtext = document.getElementById('kpiGapSubtext');
+            const chartStatusBadge = document.getElementById('chartStatusBadge');
+
+            if (gap >= 0) {
+                gapCard.className = 'bg-emerald-50/60 rounded-2xl p-5 border-2 border-emerald-400 shadow-sm';
+                gapDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                gapAmount.className = 'text-2xl sm:text-2xl font-extrabold text-emerald-700 tabular-nums';
+                gapAmount.textContent = `+${formatKRW(gap)}`;
+                gapSubtext.className = 'mt-2 text-xs font-semibold text-emerald-700';
+                gapSubtext.textContent = '매수 가능 (자금 여유)';
+                chartStatusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 tabular-nums';
+                chartStatusBadge.textContent = `여유 +${formatKRW(gap)}`;
+            } else {
+                const needMonthly = Math.ceil(Math.abs(gap) / 24);
+                gapCard.className = 'bg-rose-50/60 rounded-2xl p-5 border-2 border-rose-400 shadow-sm';
+                gapDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+                gapAmount.className = 'text-2xl sm:text-2xl font-extrabold text-rose-700 tabular-nums';
+                gapAmount.textContent = formatKRW(gap);
+                gapSubtext.className = 'mt-2 text-xs font-semibold text-rose-600';
+                gapSubtext.textContent = `월 약 ${needMonthly.toLocaleString()}만 원 추가 필요`;
+                chartStatusBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 tabular-nums';
+                chartStatusBadge.textContent = `부족 ${formatKRW(gap)}`;
+            }
+
+            // Loan Limit Comparison Strip
+            document.getElementById('lblStripLtv').textContent = `LTV 한도 (${loan.ltvPct}%)`;
+            document.getElementById('valStripLtv').textContent = formatKRW(loan.ltvLimit);
+            document.getElementById('valStripCap').textContent = loan.priceCap === Infinity ? '제한 없음' : formatKRW(loan.priceCap);
+            document.getElementById('lblStripDsr').textContent = `스트레스 DSR 한도 (${loan.stressRate.toFixed(1)}%)`;
+            document.getElementById('valStripDsr').textContent = formatKRW(loan.dsrLimit);
+
+            ['ltv', 'cap', 'dsr'].forEach(key => {
+                const card = document.getElementById(key === 'ltv' ? 'stripLtv' : key === 'cap' ? 'stripCap' : 'stripDsr');
+                const badge = document.getElementById(key === 'ltv' ? 'badgeStripLtv' : key === 'cap' ? 'badgeStripCap' : 'badgeStripDsr');
+                if (loan.bindingKey === key) {
+                    card.className = 'bg-indigo-50/70 rounded-2xl p-4 border-2 border-indigo-600 shadow-sm flex items-center justify-between transition';
+                    badge.classList.remove('hidden');
+                } else {
+                    card.className = 'bg-white rounded-2xl p-4 border-2 border-slate-200 shadow-sm flex items-center justify-between transition';
+                    badge.classList.add('hidden');
+                }
+            });
+
+            // Itemized Equity Table
+            document.getElementById('equityBadge').textContent = `총 ${formatKRW(totalEquity)}`;
+            const rows = [
+                { name: '본인 초기 자본', p: state.myInitial, g: 0, t: 0, f: state.myInitial, note: '고정 자산' },
+                { name: '여자친구 초기 자본', p: state.gfInitial, g: 0, t: 0, f: state.gfInitial, note: '고정 자산' },
+                { name: `본인 적금 (월 ${state.myMonthly.toLocaleString()}만 원)`, p: mySav.principal, g: mySav.preTaxInterest, t: mySav.tax, f: mySav.finalAmount, note: `24개월 · 연 ${state.savingRate.toFixed(1)}% 단리` },
+                { name: `여자친구 적금 (월 ${state.gfMonthly.toLocaleString()}만 원)`, p: gfSav.principal, g: gfSav.preTaxInterest, t: gfSav.tax, f: gfSav.finalAmount, note: `24개월 · 연 ${state.savingRate.toFixed(1)}% 단리` },
+                { name: '2년 내 예상 성과급', p: state.bonus, g: 0, t: 0, f: state.bonus, note: '합산 수령 가정' },
+                { name: `주식 투자 (월 ${state.monthlyStock.toLocaleString()}만 원)`, p: stk.principal, g: stk.profit, t: 0, f: stk.finalAmount, note: `24개월 · 연 ${rateStr} 월복리` }
+            ];
+
+            document.getElementById('equityTableBody').innerHTML = rows.map(r => {
+                const gainClass = r.g > 0 ? 'text-emerald-600' : r.g < 0 ? 'text-rose-600' : 'text-slate-400';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${r.name}</td>
+                        <td class="py-3 px-4 text-right tabular-nums text-slate-700 whitespace-nowrap">${formatMan(r.p)}</td>
+                        <td class="py-3 px-4 text-right tabular-nums font-semibold whitespace-nowrap ${gainClass}">${r.g === 0 ? '-' : formatMan(r.g, true)}</td>
+                        <td class="py-3 px-4 text-right tabular-nums text-rose-500 whitespace-nowrap">${r.t === 0 ? '-' : `-${formatMan(r.t)}`}</td>
+                        <td class="py-3 px-4 text-right tabular-nums font-bold text-slate-900 whitespace-nowrap">${formatKRW(r.f)}</td>
+                        <td class="py-3 px-4 text-slate-500 text-xs whitespace-nowrap">${r.note}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const totalGainClass = totalPreTaxGain > 0 ? 'text-emerald-600' : totalPreTaxGain < 0 ? 'text-rose-600' : 'text-slate-700';
+            document.getElementById('equityTableFoot').innerHTML = `
+                <tr>
+                    <td class="py-3.5 px-4 font-extrabold text-slate-900 whitespace-nowrap">총합계</td>
+                    <td class="py-3.5 px-4 text-right font-bold text-slate-800 tabular-nums whitespace-nowrap">${formatKRW(totalPrincipal)}</td>
+                    <td class="py-3.5 px-4 text-right font-extrabold tabular-nums whitespace-nowrap ${totalGainClass}">${totalPreTaxGain === 0 ? '-' : formatMan(totalPreTaxGain, true)}</td>
+                    <td class="py-3.5 px-4 text-right font-bold text-rose-600 tabular-nums whitespace-nowrap">${totalTax === 0 ? '-' : `-${formatMan(totalTax)}`}</td>
+                    <td class="py-3.5 px-4 text-right font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">${formatKRW(totalEquity)}</td>
+                    <td class="py-3.5 px-4 text-xs font-semibold text-indigo-700 whitespace-nowrap">세후 최종 자기자본</td>
+                </tr>
+            `;
+
+            // Sensitivity Table (-30% ~ +30%)
+            const sensRates = [-30, -20, -10, 0, 10, 20, 30];
+            const baseNoStock = state.myInitial + state.gfInitial + mySav.finalAmount + gfSav.finalAmount + state.bonus;
+            document.getElementById('sensitivityTableBody').innerHTML = sensRates.map(r => {
+                const s = calcStock(state.monthlyStock, r);
+                const eq = baseNoStock + s.finalAmount;
+                const g = (eq + loan.actualMaxLoan) - totalRequired;
+                const isActive = r === state.stockRate;
+                return `
+                    <tr onclick="setStockRate(${r})" class="${isActive ? 'bg-indigo-50/80 font-semibold' : 'hover:bg-slate-50'} cursor-pointer transition">
+                        <td class="py-3 px-3 text-left font-bold whitespace-nowrap ${r < 0 ? 'text-rose-600' : r > 0 ? 'text-emerald-600' : 'text-slate-700'}">
+                            ${r > 0 ? '+' : ''}${r}% ${isActive ? '<span class="ml-1 text-[10px] bg-indigo-600 text-white px-1.5 py-0.5 rounded-full">현재</span>' : ''}
+                        </td>
+                        <td class="py-3 px-3 tabular-nums text-slate-800 whitespace-nowrap">${formatKRW(s.finalAmount)}</td>
+                        <td class="py-3 px-3 tabular-nums whitespace-nowrap ${s.profit < 0 ? 'text-rose-600' : s.profit > 0 ? 'text-emerald-600' : 'text-slate-500'}">${s.profit > 0 ? '+' : ''}${formatKRW(s.profit)}</td>
+                        <td class="py-3 px-3 tabular-nums font-bold text-slate-900 whitespace-nowrap">${formatKRW(eq)}</td>
+                        <td class="py-3 px-3 text-right tabular-nums font-bold whitespace-nowrap ${g >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${g >= 0 ? '+' : ''}${formatKRW(g)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Chart
+            renderChart(state.targetPrice, anc.total, totalEquity, loan.actualMaxLoan);
+        }
+
+        // --- Actions & Event Listeners ---
+        function setRegMode(mode) {
+            state.regMode = mode;
+            updateUI();
+        }
+
+        function setStockRate(rate) {
+            state.stockRate = rate;
+            document.getElementById('stockRateSlider').value = rate;
+            updateUI();
+        }
+
+        const bindSlider = (id, key, isFloat = false) => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                state[key] = isFloat ? parseFloat(e.target.value) : parseInt(e.target.value, 10);
+                updateUI();
+            });
+        };
+
+        bindSlider('myInitialSlider', 'myInitial');
+        bindSlider('gfInitialSlider', 'gfInitial');
+        bindSlider('myMonthlySlider', 'myMonthly');
+        bindSlider('gfMonthlySlider', 'gfMonthly');
+        bindSlider('bonusSlider', 'bonus');
+        bindSlider('savingRateSlider', 'savingRate', true);
+        bindSlider('monthlyStockSlider', 'monthlyStock');
+        bindSlider('stockRateSlider', 'stockRate');
+        bindSlider('targetPriceSlider', 'targetPrice');
+        bindSlider('incomeSlider', 'combinedIncome');
+        bindSlider('mortgageRateSlider', 'mortgageRate', true);
+
+        document.getElementById('taxToggle').addEventListener('change', (e) => {
+            state.applyTax = e.target.checked;
+            updateUI();
+        });
+
+        window.addEventListener('DOMContentLoaded', updateUI);
+    </script>
+</body>
+</html>
